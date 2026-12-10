@@ -1,0 +1,8 @@
+.dart_tool/
+build/
+coverage/
+# A library package does not commit its lock file (the apps lock their own).
+pubspec.lock
+.idea/
+.vscode/
+*.iml

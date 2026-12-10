@@ -1,0 +1,4 @@
+* text=auto eol=lf
+# The fixture must stay byte-identical to de_backend tests/fixtures/tax_cases.json
+# (CI compares the bytes). Never let git touch its line endings.
+fixtures/tax_cases.json -text

@@ -1,0 +1,19 @@
+name: dq_pos_core
+description: >-
+  DQ POS shared maths in pure Dart: integer-paise money helpers, the GST tax
+  engine (a port of de_backend src/services/taxEngine.js), invoice numbers and
+  cart discount maths. Used by dq_staff and dq_app through a git tag.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/kusumeshkant/dq_pos_core
+
+environment:
+  sdk: ">=3.8.1 <4.0.0"
+
+# No runtime dependencies on purpose: this package must stay pure Dart (no
+# Flutter) and run unchanged on the Dart VM, Android and the web PWA.
+
+dev_dependencies:
+  lints: ^6.0.0
+  stream_channel: ^2.1.0
+  test: ^1.25.0
