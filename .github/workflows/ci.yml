@@ -63,6 +63,11 @@ jobs:
   secret-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # This repo is private: gitleaks-action lists the PR's commits through the
+    # API, which needs pull-requests: read (403 without it).
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
         with:
