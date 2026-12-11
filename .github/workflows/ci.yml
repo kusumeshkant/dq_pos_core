@@ -1,0 +1,77 @@
+# CI for every pull request, every push to develop/main, and daily (WP-03).
+# Branch protection should require "test", "fixture-diff" and "secret-scan".
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  schedule:
+    # Daily 03:30 UTC (09:00 IST): catches a fixture change merged in de_backend
+    # even when nothing changes here.
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Dart 3.10 = the SDK inside Flutter 3.38.7 (.fvmrc of dq_staff / dq_app).
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.10.7
+      - run: dart pub get
+      - run: dart format -l 120 --output=none --set-exit-if-changed lib test
+      - run: dart analyze --fatal-infos
+      - name: Tests on the Dart VM (Android, server-side Dart)
+        run: dart test -p vm
+      - name: Tests compiled to JavaScript in Chrome (the PWA)
+        run: dart test -p chrome
+
+  fixture-diff:
+    # fixtures/tax_cases.json must be byte-identical to the backend's copy.
+    # Compared with de_backend develop: the integration branch every POS WP
+    # merges into (main does not hold the file until the first POS release).
+    # See C-005 on the POS board.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BACKEND_REF: develop
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with de_backend ${{ env.BACKEND_REF }}
+        run: |
+          set -euo pipefail
+          url="https://raw.githubusercontent.com/kusumeshkant/de_backend/${BACKEND_REF}/tests/fixtures/tax_cases.json"
+          curl -fsSL "$url" -o /tmp/backend_tax_cases.json
+          echo "backend: $(sha256sum < /tmp/backend_tax_cases.json)"
+          echo "here:    $(sha256sum < fixtures/tax_cases.json)"
+          if ! cmp -s /tmp/backend_tax_cases.json fixtures/tax_cases.json; then
+            echo "::error file=fixtures/tax_cases.json::differs from de_backend ${BACKEND_REF} tests/fixtures/tax_cases.json. Copy it byte for byte and port the engine change."
+            exit 1
+          fi
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # This repo is private: gitleaks-action lists the PR's commits through the
+    # API, which needs pull-requests: read (403 without it).
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
